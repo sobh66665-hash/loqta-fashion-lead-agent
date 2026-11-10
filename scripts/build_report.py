@@ -17,6 +17,28 @@ FIELDS = ['store_name','category','city','area','phone','email','website','insta
 def clean(value):
     return (value or '').strip()
 
+def normalize_branch_part(value):
+    """Normalize a branch-identifying text field without using chain-wide contacts."""
+    value = clean(value).casefold()
+    value = re.sub(r'\\s+', ' ', value)
+    return value.strip(' ,-/')
+
+def branch_dedupe_key(row):
+    """
+    Deduplicate at branch level, not brand/contact level.
+    Shared chain websites, Instagram accounts, and hotlines must not merge
+    distinct branches. Current source schema identifies a branch by
+    store_name + area + city.
+    """
+    name = normalize_branch_part(row.get('store_name'))
+    area = normalize_branch_part(row.get('area'))
+    city = normalize_branch_part(row.get('city'))
+    if name:
+        return ('branch', name, area, city)
+    # Fallback only for malformed records with no store name.
+    return ('fallback', normalize_branch_part(row.get('source_url')),
+            normalize_branch_part(row.get('phone')))
+
 def tailored_draft(row):
     name = clean(row.get('store_name')) or 'فريق المتجر'
     category = clean(row.get('category')) or 'الأزياء'
@@ -32,7 +54,7 @@ def load_rows():
     seen, unique = set(), []
     for row in rows:
         if not any(row.get(k) for k in ('store_name','website','instagram_url','phone')): continue
-        key = (row.get('website') or row.get('instagram_url') or row.get('phone') or row.get('store_name')).lower().rstrip('/')
+        key = branch_dedupe_key(row)
         if key in seen: continue
         seen.add(key); unique.append(row)
     return unique[:MAX_LEADS]
