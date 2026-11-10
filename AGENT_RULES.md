@@ -7,7 +7,7 @@ Prepare up to 10 qualified clothing-store prospects per daily cycle for Loqta Mo
 - Use legitimate public business sources and respect source terms, rate limits, applicable law, and privacy rules.
 - Keep a source URL for material claims and record when it was checked.
 - Separate verified facts from assumptions. Never invent contact details, ratings, features, or decision-maker identities.
-- Deduplicate by canonical website/social URL or phone, then store name as fallback.
+- Deduplicate at branch level using normalized store name + area + city. Shared chain websites, social accounts, and hotlines must NOT collapse distinct branches. If branch location is missing, flag the record for review rather than merging it solely because contact details are shared.
 - Prefer fewer verified prospects to padded or fabricated lists; leave unknown fields blank.
 
 ## Drafting
