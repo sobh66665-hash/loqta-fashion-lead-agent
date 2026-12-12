@@ -33,11 +33,17 @@ jobs:
       - name: Build Excel report
         id: build_report
         run: python scripts/build_report.py
+      - name: Verify report was created
+        id: verify_report
+        run: |
+          test -n "$(find reports -maxdepth 1 -type f -name '*.xlsx' -print -quit)"
+          ls -lh reports/*.xlsx
       - name: Record execution result
         id: record_execution
         if: always()
         env:
           BUILD_OUTCOME: ${{ steps.build_report.outcome }}
+          VERIFY_OUTCOME: ${{ steps.verify_report.outcome }}
           RUN_ID: ${{ github.run_id }}
           RUN_NUMBER: ${{ github.run_number }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
@@ -73,12 +79,13 @@ jobs:
                   prospect_count = None
 
           build_outcome = os.environ.get("BUILD_OUTCOME", "unknown")
-          status = "COMPLETED" if build_outcome == "success" and report else "FAILED"
+          status = "COMPLETED" if build_outcome == "success" and os.environ.get("VERIFY_OUTCOME") == "success" and report else "FAILED"
           record = {
               "schema_version": 1,
               "recorded_at_utc": datetime.now(timezone.utc).isoformat(),
               "status": status,
               "build_step_outcome": build_outcome,
+              "verify_step_outcome": os.environ.get("VERIFY_OUTCOME", "unknown"),
               "report_file": str(report) if report else None,
               "report_sha256": report_hash,
               "prospect_count": prospect_count,
