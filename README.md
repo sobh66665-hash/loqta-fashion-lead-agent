@@ -7,6 +7,7 @@ Purpose: prepare up to 10 clothing-store prospects per daily cycle across Cairo,
 - It generates an Excel workbook with a summary, master list, and a detail sheet for each prospect.
 - GitHub Actions runs daily at 07:00 UTC and can be started manually. Scheduled runs can be delayed by GitHub.
 - The workbook is uploaded as a GitHub Actions artifact for download; email delivery is not configured.
+- Each run also writes a JSON execution record with run/attempt identifiers, build and verification outcomes, source/report hashes, prospect count when readable, and an explicit `outreach_sent: false`; the log is uploaded as a separate 90-day artifact.
 - No WhatsApp, Instagram, email, or phone outreach is sent. Drafts require your explicit approval.
 - No changes are made to the separate Lovable app, and nothing is deployed there.
 
