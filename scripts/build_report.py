@@ -20,7 +20,7 @@ def clean(value):
 def normalize_branch_part(value):
     """Normalize a branch-identifying text field without using chain-wide contacts."""
     value = clean(value).casefold()
-    value = re.sub(r'\\s+', ' ', value)
+    value = re.sub(r'\s+', ' ', value)
     return value.strip(' ,-/')
 
 def branch_dedupe_key(row):
