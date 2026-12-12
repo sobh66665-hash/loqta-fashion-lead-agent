@@ -99,16 +99,16 @@ jobs:
           run_id = os.environ.get("RUN_ID", "unknown")
           attempt = os.environ.get("RUN_ATTEMPT", "1")
           log_path = Path("reports/run-logs") / f"run-{run_id}-attempt-{attempt}.json"
-          log_path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          log_path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           summary = os.environ.get("GITHUB_STEP_SUMMARY")
           if summary:
               with open(summary, "a", encoding="utf-8") as f:
-                  f.write(f"## Loqta Modah execution: {status}\\n")
-                  f.write(f"- Run: {run_id} (attempt {attempt})\\n")
-                  f.write(f"- Build step: {build_outcome}\\n")
-                  f.write(f"- Prospects in report: {prospect_count if prospect_count is not None else 'unavailable'}\\n")
-                  f.write(f"- Report: {report if report else 'not created'}\\n")
-                  f.write("- Outreach sent: **No**\\n")
+                  f.write(f"## Loqta Modah execution: {status}\n")
+                  f.write(f"- Run: {run_id} (attempt {attempt})\n")
+                  f.write(f"- Build step: {build_outcome}\n")
+                  f.write(f"- Prospects in report: {prospect_count if prospect_count is not None else 'unavailable'}\n")
+                  f.write(f"- Report: {report if report else 'not created'}\n")
+                  f.write("- Outreach sent: **No**\n")
           print(f"Execution record: {log_path}")
           print(f"Execution status: {status}")
           PY
