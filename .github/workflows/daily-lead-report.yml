@@ -31,7 +31,87 @@ jobs:
       - name: Install report dependency
         run: python -m pip install --disable-pip-version-check openpyxl
       - name: Build Excel report
+        id: build_report
         run: python scripts/build_report.py
+      - name: Record execution result
+        id: record_execution
+        if: always()
+        env:
+          BUILD_OUTCOME: ${{ steps.build_report.outcome }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          EVENT_NAME: ${{ github.event_name }}
+          ACTOR: ${{ github.actor }}
+          COMMIT_SHA: ${{ github.sha }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          mkdir -p reports/run-logs
+          python - <<'PY'
+          import csv
+          import glob
+          import hashlib
+          import json
+          import os
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          report_files = sorted(glob.glob("reports/*.xlsx"))
+          report = Path(report_files[-1]) if report_files else None
+          source = Path("data/leads.csv")
+          report_hash = None
+          prospect_count = None
+          if report and report.is_file():
+              report_hash = hashlib.sha256(report.read_bytes()).hexdigest()
+              try:
+                  from openpyxl import load_workbook
+                  wb = load_workbook(report, read_only=True, data_only=True)
+                  ws = wb["Summary"]
+                  prospect_count = ws["B3"].value
+                  wb.close()
+              except Exception:
+                  prospect_count = None
+
+          build_outcome = os.environ.get("BUILD_OUTCOME", "unknown")
+          status = "COMPLETED" if build_outcome == "success" and report else "FAILED"
+          record = {
+              "schema_version": 1,
+              "recorded_at_utc": datetime.now(timezone.utc).isoformat(),
+              "status": status,
+              "build_step_outcome": build_outcome,
+              "report_file": str(report) if report else None,
+              "report_sha256": report_hash,
+              "prospect_count": prospect_count,
+              "source_csv_sha256": hashlib.sha256(source.read_bytes()).hexdigest() if source.is_file() else None,
+              "github": {
+                  "workflow": os.environ.get("GITHUB_WORKFLOW"),
+                  "run_id": os.environ.get("RUN_ID"),
+                  "run_number": os.environ.get("RUN_NUMBER"),
+                  "run_attempt": os.environ.get("RUN_ATTEMPT"),
+                  "event": os.environ.get("EVENT_NAME"),
+                  "actor": os.environ.get("ACTOR"),
+                  "commit_sha": os.environ.get("COMMIT_SHA"),
+                  "ref": os.environ.get("REF_NAME")
+              },
+              "outreach_sent": False,
+              "notes": "Execution metadata only; no external outreach is performed."
+          }
+          run_id = os.environ.get("RUN_ID", "unknown")
+          attempt = os.environ.get("RUN_ATTEMPT", "1")
+          log_path = Path("reports/run-logs") / f"run-{run_id}-attempt-{attempt}.json"
+          log_path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as f:
+                  f.write(f"## Loqta Modah execution: {status}\\n")
+                  f.write(f"- Run: {run_id} (attempt {attempt})\\n")
+                  f.write(f"- Build step: {build_outcome}\\n")
+                  f.write(f"- Prospects in report: {prospect_count if prospect_count is not None else 'unavailable'}\\n")
+                  f.write(f"- Report: {report if report else 'not created'}\\n")
+                  f.write("- Outreach sent: **No**\\n")
+          print(f"Execution record: {log_path}")
+          print(f"Execution status: {status}")
+          PY
       - name: Verify report was created
         run: |
           test -n "$(find reports -maxdepth 1 -type f -name '*.xlsx' -print -quit)"
@@ -43,3 +123,11 @@ jobs:
           path: reports/*.xlsx
           if-no-files-found: error
           retention-days: 30
+      - name: Upload execution log
+        if: always() && steps.record_execution.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: loqta-modah-execution-log-${{ github.run_number }}-attempt-${{ github.run_attempt }}
+          path: reports/run-logs/*.json
+          if-no-files-found: error
+          retention-days: 90
